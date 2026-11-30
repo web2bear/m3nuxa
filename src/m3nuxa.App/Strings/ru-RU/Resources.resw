@@ -348,4 +348,27 @@
   <data name="WindowFocusFailed" xml:space="preserve"><value>Не удалось активировать выбранное окно.</value></data>
   <data name="WindowElevated" xml:space="preserve"><value>Выбранное окно работает с повышенными правами. Ввод не отправлен.</value></data>
   <data name="WindowIntegrityUnknown" xml:space="preserve"><value>Не удалось проверить права выбранного окна. Ввод не отправлен.</value></data>
+  <data name="AppSeedImportFailed" xml:space="preserve"><value>Не удалось добавить некоторые заготовки меню. Существующие меню доступны. Подробности: {0}</value></data>
+  <data name="SeedWindowsName" xml:space="preserve"><value>Windows (расширенная)</value></data>
+  <data name="SeedFilesName" xml:space="preserve"><value>Работа с файлами</value></data>
+  <data name="SeedSettingsGroup" xml:space="preserve"><value>Параметры Windows</value></data>
+  <data name="SeedSettingsHome" xml:space="preserve"><value>Параметры</value></data>
+  <data name="SeedSettingsDisplay" xml:space="preserve"><value>Экран</value></data>
+  <data name="SeedSettingsPersonalization" xml:space="preserve"><value>Персонализация</value></data>
+  <data name="SeedSettingsBluetooth" xml:space="preserve"><value>Bluetooth и устройства</value></data>
+  <data name="SeedSettingsNetwork" xml:space="preserve"><value>Сеть и Интернет</value></data>
+  <data name="SeedSettingsUpdate" xml:space="preserve"><value>Центр обновления Windows</value></data>
+  <data name="SeedSwitchWindows" xml:space="preserve"><value>Переключить окна</value></data>
+  <data name="SeedOpenExplorerShortcut" xml:space="preserve"><value>Открыть Проводник</value></data>
+  <data name="SeedMaximizeWindow" xml:space="preserve"><value>Развернуть окно</value></data>
+  <data name="SeedMinimizeWindow" xml:space="preserve"><value>Свернуть или восстановить окно</value></data>
+  <data name="SeedCopyDestinations" xml:space="preserve"><value>Копировать выбранные объекты в</value></data>
+  <data name="SeedCopyDesktop" xml:space="preserve"><value>Копировать на Рабочий стол</value></data>
+  <data name="SeedCopyDocuments" xml:space="preserve"><value>Копировать в Документы</value></data>
+  <data name="SeedCopyDownloads" xml:space="preserve"><value>Копировать в Загрузки</value></data>
+  <data name="SeedCopyPictures" xml:space="preserve"><value>Копировать в Изображения</value></data>
+  <data name="SeedCopyMusic" xml:space="preserve"><value>Копировать в Музыку</value></data>
+  <data name="SeedCopyVideos" xml:space="preserve"><value>Копировать в Видео</value></data>
+  <data name="SeedCopyProfile" xml:space="preserve"><value>Копировать в папку пользователя</value></data>
 </root>
+
