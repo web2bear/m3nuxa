@@ -348,4 +348,27 @@ Cancel — exit.</value>
   <data name="WindowFocusFailed" xml:space="preserve"><value>Could not activate the selected window.</value></data>
   <data name="WindowElevated" xml:space="preserve"><value>The selected window runs with higher privileges. Input was not sent.</value></data>
   <data name="WindowIntegrityUnknown" xml:space="preserve"><value>Could not verify the selected window’s privilege level. Input was not sent.</value></data>
+  <data name="AppSeedImportFailed" xml:space="preserve"><value>Some bundled menu templates could not be added. Existing menus are still available. Details: {0}</value></data>
+  <data name="SeedWindowsName" xml:space="preserve"><value>Windows (expanded)</value></data>
+  <data name="SeedFilesName" xml:space="preserve"><value>File workflows</value></data>
+  <data name="SeedSettingsGroup" xml:space="preserve"><value>Windows settings</value></data>
+  <data name="SeedSettingsHome" xml:space="preserve"><value>Settings</value></data>
+  <data name="SeedSettingsDisplay" xml:space="preserve"><value>Display settings</value></data>
+  <data name="SeedSettingsPersonalization" xml:space="preserve"><value>Personalization settings</value></data>
+  <data name="SeedSettingsBluetooth" xml:space="preserve"><value>Bluetooth and devices</value></data>
+  <data name="SeedSettingsNetwork" xml:space="preserve"><value>Network settings</value></data>
+  <data name="SeedSettingsUpdate" xml:space="preserve"><value>Windows Update</value></data>
+  <data name="SeedSwitchWindows" xml:space="preserve"><value>Switch windows</value></data>
+  <data name="SeedOpenExplorerShortcut" xml:space="preserve"><value>Open File Explorer</value></data>
+  <data name="SeedMaximizeWindow" xml:space="preserve"><value>Maximize window</value></data>
+  <data name="SeedMinimizeWindow" xml:space="preserve"><value>Minimize or restore window</value></data>
+  <data name="SeedCopyDestinations" xml:space="preserve"><value>Copy selected items to</value></data>
+  <data name="SeedCopyDesktop" xml:space="preserve"><value>Copy to Desktop</value></data>
+  <data name="SeedCopyDocuments" xml:space="preserve"><value>Copy to Documents</value></data>
+  <data name="SeedCopyDownloads" xml:space="preserve"><value>Copy to Downloads</value></data>
+  <data name="SeedCopyPictures" xml:space="preserve"><value>Copy to Pictures</value></data>
+  <data name="SeedCopyMusic" xml:space="preserve"><value>Copy to Music</value></data>
+  <data name="SeedCopyVideos" xml:space="preserve"><value>Copy to Videos</value></data>
+  <data name="SeedCopyProfile" xml:space="preserve"><value>Copy to user profile</value></data>
 </root>
+
