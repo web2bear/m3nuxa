@@ -27,6 +27,13 @@ internal sealed class TrayApplication : IDisposable
     private ToggleMenuFlyoutItem _startupMenuItem = null!;
     private Process? _editor;
     private MenuFlyout? _menu;
+    private PreparedMenu? _preparedRootMenu;
+
+    private sealed record PreparedMenu(MenuFlyout Flyout, bool HighContrast)
+    {
+        public InvocationContext? Invocation { get; set; }
+        public List<Action> DeferredIcons { get; } = [];
+    }
     private bool _hotkeysSuspended;
     private bool _exiting;
     private IReadOnlyList<string> _unavailableHotkeys = [];
@@ -46,6 +53,7 @@ internal sealed class TrayApplication : IDisposable
         // Owned menu popups must stay above the topmost tray overflow panel.
         presenter.IsAlwaysOnTop = true;
         _window.AppWindow.Resize(new SizeInt32(2, 2));
+
         _tray = new ShellIntegration(_window, service => _window.DispatcherQueue.TryEnqueue(() =>
         {
             if (service) ShowFlyout(BuildServiceMenu()); else OpenEditor();
@@ -214,13 +222,41 @@ internal sealed class TrayApplication : IDisposable
             _store.Current.Settings, _globalSettings.Current, _globalSettings.Update);
     }
 
-    private void ShowMenu(IReadOnlyList<MenuNode> nodes)
+    private PreparedMenu PrepareMenu(IReadOnlyList<MenuNode> nodes, AppSettings settings, bool prepareInAdvance = false)
     {
-        var invocation = InvocationContext.Capture(_foreground.LastWindow);
-        var menu = LauncherMenu.Create(_store.Current.Settings);
-        LauncherMenu.Fill(menu.Items, nodes, node => _ = Execute(node, invocation), node => { _menu?.Hide(); OpenEditor(node.Id); }, _store.Current.Settings);
-        if (menu.Items.Count == 0) menu.Items.Add(new MenuFlyoutItem { Text = L.Get("TrayEmptyMenu"), IsEnabled = false });
-        ShowFlyout(menu);
+        var menu = LauncherMenu.Create(settings);
+        menu.AreOpenCloseAnimationsEnabled = false;
+
+        var prepared = new PreparedMenu(menu, new Windows.UI.ViewManagement.AccessibilitySettings().HighContrast);
+        LauncherMenu.Fill(menu.Items, nodes, node =>
+        {
+            if (prepared.Invocation is { } invocation) _ = Execute(node, invocation);
+        }, node => { menu.Hide(); OpenEditor(node.Id); }, settings, prepareInAdvance ? prepared.DeferredIcons : null);
+        return prepared;
+    }
+
+    private void ShowRootMenu()
+    {
+        var prepared = _preparedRootMenu;
+        _preparedRootMenu = null;
+        if (prepared is null || prepared.HighContrast != new Windows.UI.ViewManagement.AccessibilitySettings().HighContrast)
+            ShowMenu(_store.Current.Items);
+        else
+            OpenPreparedMenu(prepared);
+    }
+
+    private void ShowMenu(IReadOnlyList<MenuNode> nodes) =>
+        OpenPreparedMenu(PrepareMenu(nodes, _store.Current.Settings));
+
+    private void OpenPreparedMenu(PreparedMenu prepared)
+    {
+        prepared.Invocation = InvocationContext.Capture(_foreground.LastWindow);
+        foreach (var loadIcon in prepared.DeferredIcons) loadIcon();
+        prepared.DeferredIcons.Clear();
+        if (prepared.Flyout.Items.Count == 0)
+            prepared.Flyout.Items.Add(new MenuFlyoutItem { Text = L.Get("TrayEmptyMenu"), IsEnabled = false });
+
+        ShowFlyout(prepared.Flyout);
     }
 
     private void ShowFlyout(MenuFlyout menu)
@@ -322,7 +358,7 @@ internal sealed class TrayApplication : IDisposable
     {
         if (_hotkeysSuspended) return;
         if (panel) ShowLauncherPanel();
-        else if (node is null) ShowMenu(_store.Current.Items);
+        else if (node is null) ShowRootMenu();
         else if (node.Kind == MenuNodeKind.Group) ShowMenu(node.Children);
         else _ = Execute(node, InvocationContext.Capture(_foreground.LastWindow));
     }
@@ -330,6 +366,8 @@ internal sealed class TrayApplication : IDisposable
     private void RegisterHotkeys()
     {
         RegisterHotkeyBindings();
+        var config = _store.Current;
+        _preparedRootMenu = PrepareMenu(config.Items, config.Settings, prepareInAdvance: true);
     }
 
     private IReadOnlyList<string> RegisterHotkeyBindings()
