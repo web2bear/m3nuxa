@@ -30,8 +30,10 @@ internal static class LauncherMenu
         return 0.2126 * Linear(color.R) + 0.7152 * Linear(color.G) + 0.0722 * Linear(color.B) > 0.179 ? ElementTheme.Light : ElementTheme.Dark;
     }
 
-    public static void Fill(IList<MenuFlyoutItemBase> target, IEnumerable<MenuNode> nodes, Action<MenuNode> execute, Action<MenuNode> edit, AppSettings settings)
+    public static void Fill(IList<MenuFlyoutItemBase> target, IEnumerable<MenuNode> nodes, Action<MenuNode> execute,
+        Action<MenuNode> edit, AppSettings settings, List<Action>? deferredIcons = null, bool suppressInitialFocus = true)
     {
+        var first = suppressInitialFocus;
         foreach (var node in nodes)
         {
             if (node.Kind == MenuNodeKind.Separator) { target.Add(new MenuFlyoutSeparator()); continue; }
@@ -39,17 +41,36 @@ internal static class LauncherMenu
             {
                 var group = new MenuFlyoutSubItem { Text = node.Name, FontSize = settings.MenuFontSize };
                 Configure(group, settings);
+                if (first) SuppressInitialFocusVisual(group);
                 group.RightTapped += (_, e) => { e.Handled = true; edit(node); };
-                target.Add(group); Fill(group.Items, node.Children, execute, edit, settings); LoadIcon(group, node, settings);
+                target.Add(group);
+                Fill(group.Items, node.Children, execute, edit, settings, deferredIcons, suppressInitialFocus: false);
+                ConfigureIcon(group, node, settings, deferredIcons);
             }
             else
             {
                 var item = new MenuFlyoutItem { Text = node.Name, FontSize = settings.MenuFontSize, KeyboardAcceleratorTextOverride = node.Hotkey ?? "" };
                 Configure(item, settings);
+                if (first) SuppressInitialFocusVisual(item);
                 item.Click += (_, _) => execute(node);
                 item.RightTapped += (_, e) => { e.Handled = true; edit(node); };
-                target.Add(item); LoadIcon(item, node, settings);
+                target.Add(item);
+                ConfigureIcon(item, node, settings, deferredIcons);
             }
+            first = false;
+        }
+    }
+
+    private static void SuppressInitialFocusVisual(MenuFlyoutItemBase item)
+    {
+        if (new Windows.UI.ViewManagement.AccessibilitySettings().HighContrast) return;
+        item.UseSystemFocusVisuals = false;
+        item.LostFocus += Restore;
+
+        void Restore(object sender, RoutedEventArgs args)
+        {
+            item.LostFocus -= Restore;
+            item.ClearValue(UIElement.UseSystemFocusVisualsProperty);
         }
     }
     private static void Configure(MenuFlyoutItemBase item, AppSettings settings)
@@ -58,6 +79,7 @@ internal static class LauncherMenu
         var size = IconSize(settings);
         item.Padding = new Thickness(11, vertical, 11, vertical + 1);
         item.MinHeight = Math.Max(size + vertical * 2 + 1, settings.MenuDensity switch { "Compact" => 24, "Comfortable" => 38, _ => 28 });
+        if (size == 16) return;
         item.Loaded += (_, _) =>
         {
             // The WinUI template wraps Icon in a fixed 16x16 Viewbox; sizing ImageIcon alone is scaled back down.
@@ -78,13 +100,24 @@ internal static class LauncherMenu
             foreach (var descendant in Descendants(child)) yield return descendant;
         }
     }
-    private static async void LoadIcon(MenuFlyoutItemBase item, MenuNode node, AppSettings settings)
+    private static void ConfigureIcon(MenuFlyoutItemBase item, MenuNode node, AppSettings settings, List<Action>? deferredIcons)
     {
         // The presenter determines its icon column when it opens.
         var size = IconSize(settings);
         var icon = new ImageIcon { Width = size, Height = size };
         if (item is MenuFlyoutItem action) action.Icon = icon;
         else if (item is MenuFlyoutSubItem group) group.Icon = icon;
+
+        // File and shell icons can change while the prepared menu is waiting to open.
+        var bundledPath = Path.Combine("icon-packs", "Boxicons", Path.GetFileName(node.IconPath));
+        if (deferredIcons is not null && !string.Equals(node.IconPath.Replace('/', '\\'), bundledPath, StringComparison.OrdinalIgnoreCase))
+            deferredIcons.Add(() => LoadIcon(icon, node));
+        else
+            LoadIcon(icon, node);
+    }
+
+    private static async void LoadIcon(ImageIcon icon, MenuNode node)
+    {
         try
         {
             var bytes = await ItemIcon.PngAsync(node);

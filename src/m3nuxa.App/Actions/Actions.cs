@@ -12,6 +12,11 @@ internal sealed record InvocationContext(IntPtr SourceWindow, IReadOnlyList<stri
     public static InvocationContext Capture(IntPtr? sourceWindow = null)
     {
         var window = sourceWindow ?? NativeMethods.GetForegroundWindow();
+        var windowClass = new StringBuilder(256);
+        if (GetClassName(window, windowClass, windowClass.Capacity) > 0 &&
+            windowClass.ToString() is not ("CabinetWClass" or "ExploreWClass"))
+            return new InvocationContext(window, [], null);
+
         var paths = new List<string>();
         string? folder = null;
         try
@@ -40,6 +45,9 @@ internal sealed record InvocationContext(IntPtr SourceWindow, IReadOnlyList<stri
         }
         return new InvocationContext(window, paths, folder);
     }
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    private static extern int GetClassName(IntPtr window, StringBuilder buffer, int maxCount);
 }
 
 // Messages in this exception contain no expanded parameter values and may be shown to the user.
