@@ -60,7 +60,7 @@ public partial class App : Microsoft.UI.Xaml.Application
             store = ConfigStore.CreateDefaultAfterInvalid(path, configDirectory: configDirectory, globalSettings: globalSettings);
             L.SetLanguage(globalSettings.Current.Language);
             var reset = store.CreateDraft();
-            reset.Config = DefaultConfiguration.Create(L.Get);
+            reset.Config = new AppConfig();
             var result = store.Apply(reset);
             if (!result.Success) { MessageBox.Show(result.Error, "m3nuxa"); Exit(); return; }
         }
@@ -82,6 +82,12 @@ public partial class App : Microsoft.UI.Xaml.Application
                 MessageBox.Show(initial.Error ?? L.Get("AppCreateConfigFailed"), "m3nuxa");
                 Exit(); return;
             }
+        }
+        try { DistributionConfigurations.ImportMissing(store, L.Get); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Text.Json.JsonException or InvalidOperationException)
+        {
+            DevLog.Write("configuration", "Could not import bundled configuration templates", ex);
+            MessageBox.Show(L.Format("AppSeedImportFailed", ex.Message), "m3nuxa", MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
         try { tray = new TrayApplication(store, globalSettings); }
         catch (Exception ex) { DevLog.Write("app", "Fatal UI error", ex); throw; }
@@ -109,3 +115,4 @@ public partial class App : Microsoft.UI.Xaml.Application
     }
 
 }
+
