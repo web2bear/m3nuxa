@@ -1,6 +1,6 @@
 # Работа с m3nuxa
 
-При первом запуске создаётся конфигурация с системными папками, программами Windows и действиями для распространённых сочетаний клавиш. Сочетания отправляются в окно, из которого было вызвано меню. Конфигурацию можно изменить в редакторе; существующие конфигурации при обновлении не заменяются.
+При первом запуске в пустом каталоге создаётся компактное меню с часто используемыми системными папками, программами Windows и сочетаниями клавиш. В каталог также добавляются отдельные заготовки «Windows (расширенная)» и «Работа с файлами». Если меню уже существуют, приложение добавляет только отсутствующие заготовки: имена при необходимости получают суффикс, существующие конфигурации и активное меню не меняются. Каждая заготовка добавляется один раз; пользовательские правки не заменяются, удалённые заготовки не восстанавливаются. Все конфигурации доступны в списке редактора, в том числе во втором дереве.
 
 ## Редактор и настройки
 
@@ -51,3 +51,4 @@
 ## Launcher panel
 
 The launcher panel shows the same tree as the menu in a grid. Assign a separate shortcut in Settings and choose whether it opens at the center of the monitor containing the pointer or near the pointer. No shortcut is assigned by default, preserving existing shortcuts. The panel always opens at the root; use Home and Up to navigate groups. Separators are hidden in the grid. Press Esc or switch to another window to close the panel. Search is not yet available.
+
