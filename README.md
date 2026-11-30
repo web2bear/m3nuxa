@@ -68,7 +68,7 @@ Describe the workflow you want — for example, “Create a group for my project
 3. Press **Ctrl+Alt+Space** to open the menu. Left-click the tray icon to open the editor, or right-click it for the service menu.
 4. Add or change actions in the editor and click **Apply**.
 
-On a first start with an empty configuration directory, the current source version creates a starter menu with Windows folders, built-in programs, and shortcuts for windows, virtual desktops, screenshots, and clipboard history. It can be edited like any other configuration. Existing configurations are retained when the application is updated; the starter menu is not added to an existing directory automatically. Released builds may differ from the current source version.
+On a first start with an empty configuration directory, the app creates a compact starter menu and adds two separate profiles: **Windows (expanded)** and **File workflows**. If menus already exist, it adds only the missing template profiles and leaves the active menu unchanged. Templates import once per configuration directory: edits are kept, deleted templates are not restored, and name collisions get a numeric suffix. All profiles appear in the editor's configuration list. The starter menu is curated around common Windows scenarios; it is not based on usage statistics.
 
 Menu configurations are stored in `configs` next to `m3nuxa.App.exe` by default. Stable application-wide settings, including the selected profile, are stored in `m3nuxa.App.config` beside the executable, so changing menu profiles does not change the language, MCP state, or launcher panel geometry. To use another directory for menu configurations, start the application with `--config-dir "C:\path\to\configs"` or set the `M3NUXA_CONFIG_DIR` environment variable. The command-line option takes precedence.
 
@@ -93,3 +93,4 @@ The self-contained portable build does not require a separate .NET installation.
 - [Domain terminology](docs/CONTEXT.md) · [Product decision history](docs/PRODUCT_DISCOVERY.md)
 
 The requirements document describes the current product contract. Product discovery and research documents preserve historical context and are not current implementation status reports.
+
