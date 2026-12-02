@@ -1,4 +1,8 @@
-param([string]$Browser = 'C:\Program Files\Google\Chrome\Application\chrome.exe')
+param(
+    [string]$Browser = 'C:\Program Files\Google\Chrome\Application\chrome.exe',
+    [uri]$LinkUrl = 'https://example.com/m3nuxa-drag-test',
+    [switch]$RequireFavicon
+)
 $ErrorActionPreference = 'Stop'
 if (!(Test-Path -LiteralPath $Browser)) { throw "Browser not found: $Browser" }
 Add-Type -AssemblyName System.Windows.Forms
@@ -11,7 +15,7 @@ $env:m3nuxa_DROP_CHECK = $result
 $env:m3nuxa_OLE_PROBE = Join-Path $root 'ole.log'
 $probe = $null; $browserProcess = $null
 function Invoke-Winapp([string[]]$arguments) {
-    $out = & winapp @arguments
+    $out = & winapp @arguments --on local
     if ($LASTEXITCODE -ne 0) { throw "winapp failed: $($arguments -join ' ')" }
     $converted = $out | ConvertFrom-Json
     if ($converted -is [array]) { foreach ($item in $converted) { Write-Output $item } }
@@ -37,8 +41,12 @@ function Drop-Item($source, $target, $browserHwnd) {
 }
 try {
     $probe = Start-Process (Join-Path $PSScriptRoot 'bin/ole-checks/m3nuxa.Editor.Checks.exe') -PassThru -WindowStyle Hidden
-    $fixture = [Uri]::new((Join-Path $PSScriptRoot 'BrowserDragFixture.html')).AbsoluteUri
-    $browserProcess = Start-Process -FilePath $Browser -ArgumentList @("--user-data-dir=$profile",'--no-first-run','--disable-sync','--disable-features=Translate','--force-renderer-accessibility',"--app=$fixture") -PassThru -WindowStyle Hidden
+    $fixturePath = Join-Path $root 'BrowserDragFixture.html'
+    $html = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'BrowserDragFixture.html') -Raw
+    $html.Replace('https://example.com/m3nuxa-drag-test', [Net.WebUtility]::HtmlEncode($LinkUrl.OriginalString)) |
+        Set-Content -LiteralPath $fixturePath -Encoding utf8
+    $fixture = [Uri]::new($fixturePath).AbsoluteUri
+    $browserProcess = Start-Process -FilePath $Browser -ArgumentList @("--user-data-dir=`"$profile`"",'--no-first-run','--no-default-browser-check','--disable-sync','--disable-features=Translate','--force-renderer-accessibility',"--app=$fixture") -PassThru -WindowStyle Hidden
     for ($i=0; $i -lt 50; $i++) {
         $windows = @(Invoke-Winapp @('ui','list-windows','--json'))
         $targetWindow = $windows | Where-Object { $_.processId -eq $probe.Id -and $_.title } | Select-Object -First 1
@@ -56,8 +64,26 @@ try {
     $target = @(Elements "$($targetWindow.hwnd)" | Where-Object { $_.type -eq 'TreeItem' -and $_.name -like '*Drop group*' } | Select-Object -First 1)[0]
     $link = Find-Node $browserWindow.hwnd 'Drag test link'
     $received = Drop-Item $link $target $browserWindow.hwnd
-    if (@($received.Items[0].Children | Where-Object { $_.Action.Kind -eq 'OpenItem' -and $_.Action.Path -eq 'https://example.com/m3nuxa-drag-test' }).Count -ne 1) { throw 'Dropped link was not added to group as OpenItem' }
-    Write-Host 'PASS: link added to group'
+    $imported = @($received.Items[0].Children | Where-Object {
+        $_.Name -eq $LinkUrl.Host -and $_.Action.Kind -eq 'OpenItem' -and $_.Action.Path -eq $LinkUrl.OriginalString
+    })
+    if ($imported.Count -ne 1) {
+        if (Test-Path -LiteralPath $env:m3nuxa_OLE_PROBE) { Get-Content -LiteralPath $env:m3nuxa_OLE_PROBE }
+        Write-Host ($received | ConvertTo-Json -Depth 10 -Compress)
+        throw 'Dropped link was not added to group with its host name and full URL.'
+    }
+    Write-Host 'PASS: link added with its host name and full URL'
+    if ($RequireFavicon) {
+        for ($i=0; $i -lt 28; $i++) {
+            try { $received = Get-Content -LiteralPath $result -Raw | ConvertFrom-Json }
+            catch { Start-Sleep -Milliseconds 400; continue }
+            $icon = $received.Items[0].Children | Where-Object { $_.Id -eq $imported[0].Id } | Select-Object -ExpandProperty IconPath
+            if ($icon -and (Test-Path -LiteralPath (Join-Path "$PSScriptRoot/bin/ole-checks" $icon) -PathType Leaf)) { break }
+            Start-Sleep -Milliseconds 400
+        }
+        if (!$icon -or !(Test-Path -LiteralPath (Join-Path "$PSScriptRoot/bin/ole-checks" $icon) -PathType Leaf)) { throw 'Dropped link did not get a local favicon.' }
+        Write-Host 'PASS: local favicon assigned'
+    }
     Activate-Window $browserWindow.hwnd
     $null = Invoke-Winapp @('ui','click','Select sample text','-w',"$($browserWindow.hwnd)",'--json')
     $sample = Find-Node $browserWindow.hwnd 'm3nuxa selected text fixture'
@@ -68,5 +94,8 @@ try {
     Remove-Item Env:m3nuxa_DROP_CHECK,Env:m3nuxa_OLE_PROBE -ErrorAction SilentlyContinue
     if ($probe -and !$probe.HasExited) { Stop-Process -Id $probe.Id -ErrorAction SilentlyContinue }
     if ($browserProcess -and !$browserProcess.HasExited) { Stop-Process -Id $browserProcess.Id -ErrorAction SilentlyContinue }
-    Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue
+    $resolvedRoot = (Resolve-Path -LiteralPath $root).Path
+    if ([IO.Path]::GetDirectoryName($resolvedRoot) -eq (Resolve-Path -LiteralPath $env:TEMP).Path.TrimEnd('\')) {
+        Remove-Item -LiteralPath $resolvedRoot -Recurse -Force -ErrorAction SilentlyContinue
+    }
 }

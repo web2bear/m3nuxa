@@ -31,6 +31,12 @@ public partial class App : Application
             page.AttachTitleBar(MainWindow);
             MainWindow.Activate();
             await Task.Delay(100);
+            if (Environment.GetEnvironmentVariable("m3nuxa_DROP_URL_CHECK") is { } droppedUrl)
+            {
+                await page.CheckDroppedUrlAsync(droppedUrl);
+                await File.WriteAllTextAsync(resultPath, "PASS: dropped link, text URL and .url shortcut use host names, preserve URLs, assign a local favicon and undo together.");
+                Environment.Exit(0);
+            }
             if (Environment.GetEnvironmentVariable("m3nuxa_TREE_DROP_CHECK") is not null)
             {
                 await page.CheckExternalTreeDropsAsync();

@@ -17,7 +17,6 @@ public sealed partial class MainPage
         node.Steps[1].Name = "";
         draftState.SetBaseline();
         RefreshTree(node.Id);
-        DetailsTabIndex = 1;
         await Task.Delay(100);
         var list = stepList ?? throw new Exception("Step list missing");
         list.UpdateLayout();
@@ -33,7 +32,8 @@ public sealed partial class MainPage
         if (stepDropIndicator.Visibility != Microsoft.UI.Xaml.Visibility.Collapsed) throw new Exception("Insertion indicator remains visible outside list");
         void Invoke(string key)
         {
-            var bar = PropertyElements().OfType<CommandBar>().Single();
+            var selectedRow = (ListViewItem)(stepList?.SelectedItem ?? throw new Exception("Selected step missing"));
+            var bar = ((Grid)selectedRow.Content).Children.OfType<CommandBar>().Single();
             var button = bar.PrimaryCommands.OfType<AppBarButton>().Single(x => x.Label == L.Get(key));
             if (!button.IsEnabled) throw new Exception($"{key} unexpectedly disabled");
             var peer = FrameworkElementAutomationPeer.CreatePeerForElement(button);

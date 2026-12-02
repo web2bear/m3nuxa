@@ -43,6 +43,7 @@
     <Content Include="../../assets/icon-packs/Boxicons/**/*.png" Link="icon-packs/Boxicons/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="../../src/m3nuxa.Editor/Assets/EditorIcon.ico" Link="Assets/EditorIcon.ico" CopyToOutputDirectory="PreserveNewest" />
     <Compile Include="../../src/m3nuxa.Editor/IconFilePicker.cs" Link="IconFilePicker.cs" />
+    <Compile Include="../../src/m3nuxa.Editor/StepIconFinder.cs" Link="StepIconFinder.cs" />
     <Compile Include="../../src/m3nuxa.App/Configuration/ConfigModels.cs" Link="Configuration/ConfigModels.cs" />
     <Compile Include="../../src/m3nuxa.App/DevLog.cs" Link="DevLog.cs" />
     <Compile Include="../../src/m3nuxa.App/ItemIcon.cs" Link="ItemIcon.cs" />

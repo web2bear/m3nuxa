@@ -17,17 +17,21 @@ internal sealed class ShortcutEditor : StackPanel
     private readonly Action<string> setValue;
     private readonly Func<string, string?> validate;
     private readonly Func<Task> beforeRecording;
+    private readonly string unassignedText;
+    private readonly bool compact;
     private KeyboardCapture? capture;
     private HotkeyCaptureConnection? connection;
     private bool recording;
     private int generation;
 
     public ShortcutEditor(string id, string label, string help, Func<string> getValue, Action<string> setValue,
-        Func<string, string?> validate, Func<Task> beforeRecording)
+        Func<string, string?> validate, Func<Task> beforeRecording, bool compact = false)
     {
         this.getValue = getValue; this.setValue = setValue; this.validate = validate; this.beforeRecording = beforeRecording;
+        this.compact = compact;
         Spacing = 5;
-        Children.Add(new TextBlock { Text = label });
+        unassignedText = L.Get(compact ? "Editor_ItemHotkeyNotAssigned" : "Editor_NotAssigned_bd9326");
+        if (!compact) Children.Add(new TextBlock { Text = label });
         var row = new Grid { ColumnSpacing = 6 };
         row.ColumnDefinitions.Add(new() { Width = new GridLength(1, GridUnitType.Star) });
         for (var i = 0; i < 3; i++) row.ColumnDefinitions.Add(new() { Width = GridLength.Auto });
@@ -36,7 +40,7 @@ internal sealed class ShortcutEditor : StackPanel
         row.Children.Add(clear); Grid.SetColumn(clear, 2);
         row.Children.Add(cancel); Grid.SetColumn(cancel, 3);
         Children.Add(row);
-        Children.Add(new TextBlock { Text = help, TextWrapping = TextWrapping.Wrap, FontSize = 12, Opacity = .65 });
+        if (!compact) Children.Add(new TextBlock { Text = help, TextWrapping = TextWrapping.Wrap, FontSize = 12, Opacity = .65 });
         Children.Add(status);
         AutomationProperties.SetAutomationId(edit, id + "Edit");
         AutomationProperties.SetName(edit, L.Get("Editor_Change_d06470") + label);
@@ -71,9 +75,11 @@ internal sealed class ShortcutEditor : StackPanel
     internal void Refresh()
     {
         var value = getValue();
-        valueText.Text = string.IsNullOrWhiteSpace(value) ? L.Get("Editor_NotAssigned_bd9326") : value.Replace("+", " + ");
-        edit.Content = string.IsNullOrWhiteSpace(value) ? L.Get("Editor_Assign_fe1285") : L.Get("Editor_Change_9d809f");
-        clear.Visibility = string.IsNullOrWhiteSpace(value) || recording ? Visibility.Collapsed : Visibility.Visible;
+        var assigned = !string.IsNullOrWhiteSpace(value);
+        var displayValue = assigned ? value.Replace("+", " + ") : unassignedText;
+        valueText.Text = assigned && compact ? L.Format("Editor_ItemHotkeyAssigned", displayValue) : displayValue;
+        edit.Content = L.Get(assigned ? "Editor_Change_9d809f" : "Editor_Assign_fe1285");
+        clear.Visibility = assigned && !recording ? Visibility.Visible : Visibility.Collapsed;
     }
     internal void SetError(string? message)
     {

@@ -87,9 +87,7 @@ public static class ItemIcon
                 }
                 if (Path.GetExtension(custom).Equals(".dll", StringComparison.OrdinalIgnoreCase))
                 {
-                    ExtractIconEx(custom, 0, out var resource, out var small, 1);
-                    try { if (resource != IntPtr.Zero) { using var icon = Icon.FromHandle(resource); return icon.ToBitmap(); } }
-                    finally { if (resource != IntPtr.Zero) DestroyIcon(resource); if (small != IntPtr.Zero) DestroyIcon(small); }
+                    if (ExtractResource(custom) is { } resource) return resource;
                 }
                 if (Shell(custom) is { } shellIcon) return shellIcon;
             }
@@ -179,6 +177,23 @@ public static class ItemIcon
         using var stream = new MemoryStream();
         image.Save(stream, ImageFormat.Png);
         return stream.ToArray();
+    }
+
+    internal static Bitmap? ExtractResource(string path)
+    {
+        ExtractIconEx(path, 0, out var large, out var small, 1);
+        try
+        {
+            var handle = large != IntPtr.Zero ? large : small;
+            if (handle == IntPtr.Zero) return null;
+            using var icon = Icon.FromHandle(handle);
+            return icon.ToBitmap();
+        }
+        finally
+        {
+            if (large != IntPtr.Zero) DestroyIcon(large);
+            if (small != IntPtr.Zero && small != large) DestroyIcon(small);
+        }
     }
 
     private static Bitmap? Shell(string path, uint attributes = 0, uint extraFlags = 0)

@@ -21,8 +21,8 @@ public sealed partial class MainPage
         RefreshTree(group.Id);
         AddActionClicked(this, null!);
         var action = group.Children[0];
-        if (action.Kind != MenuNodeKind.Action || string.IsNullOrWhiteSpace(action.Name) || action.Steps.Count != 0 || DetailsTabIndex != 1)
-            throw new Exception("New action must be selected on its steps tab with a default name and no steps");
+        if (action.Kind != MenuNodeKind.Action || string.IsNullOrWhiteSpace(action.Name) || action.Steps.Count != 0 || selected != action)
+            throw new Exception("New action must be selected with a default name and no steps");
         if (!CurrentPropertyElements().OfType<Grid>().SelectMany(grid => grid.Children).OfType<Button>().Any(button => Equals(button.Content, L.Get("Workflow_AddStep"))))
             throw new Exception("New action must allow adding its first step");
         CheckSeparatorInsertion();
