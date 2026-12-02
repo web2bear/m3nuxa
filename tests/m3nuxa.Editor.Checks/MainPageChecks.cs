@@ -210,13 +210,39 @@ public sealed partial class MainPage
     }
     internal string DropCheckSnapshot() => Snapshot();
     internal void AddProbeText(string text, bool isUrl, double x, double y)
+        => AddExternalText(text, isUrl, x, y);
+
+    internal async Task CheckDroppedUrlAsync(string url)
     {
-        var (destination, index) = NativeDropDestination(x, y);
-        if (index < 0) index = destination.Count;
-        if (!isUrl) { AddDroppedText(text, destination, index); return; }
-        var node = new MenuNode { Name = text, Kind = MenuNodeKind.Action, Action = new MenuAction { Kind = ActionKind.OpenItem, Path = text } };
-        Remember(); destination.Insert(index, node); MarkDirty(); RefreshTree(node.Id);
+        var host = new Uri(url).Host;
+        var shortcut = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".url");
+        try
+        {
+            File.WriteAllLines(shortcut, ["[InternetShortcut]", "URL=" + url]);
+            foreach (var drop in new Action[]
+            {
+                () => AddExternalText(url, true, -1, -1),
+                () => AddExternalText(url, false, -1, -1),
+                () => AddDroppedPaths([shortcut], -1, -1)
+            })
+            {
+                draftState.Reset(new AppConfig());
+                RefreshTree();
+                drop();
+                var item = config.Items.Single();
+                if (item.Name != host || item.Action is not { Kind: ActionKind.OpenItem } action || action.Path != url)
+                    throw new Exception("URL drop did not keep the full URL under its host name.");
+                for (var attempt = 0; attempt < 110 && string.IsNullOrEmpty(item.IconPath); attempt++)
+                    await Task.Delay(100);
+                if (string.IsNullOrEmpty(item.IconPath) || !File.Exists(Path.Combine(AppContext.BaseDirectory, item.IconPath)))
+                    throw new Exception("URL drop did not assign a local favicon.");
+                if (!draftState.Undo() || config.Items.Count != 0)
+                    throw new Exception("One undo must remove the dropped item and favicon.");
+            }
+        }
+        finally { File.Delete(shortcut); }
     }
+
     internal void DisableConfigurationLoadForChecks() => Loaded -= MainPageLoaded;
 
     internal async Task CheckTreeIconConsistencyAsync()
@@ -509,26 +535,20 @@ public sealed partial class MainPage
             MenuTree.SelectedNode = FindTreeNode(MenuTree.RootNodes, id);
             await SettleAsync();
             var model = id == group.Id ? group : action;
-            if (selected?.Id != id || PropertyElements().OfType<TextBox>().FirstOrDefault() is not TextBox name || name.Text != model.Name)
+            if (selected?.Id != id || ItemNameLabel.Text != model.Name)
                 throw new Exception($"Properties show the wrong model for {model.Name}.");
             CheckRows("after selection");
         }
 
-        // A pending name edit must still target its original item after selection changes.
+        // Changing selection cancels an unconfirmed rename.
         MenuTree.SelectedNode = FindTreeNode(MenuTree.RootNodes, action.Id);
         await SettleAsync();
-        var actionName = PropertyElements().OfType<TextBox>().First();
-        var oldSection = (StackPanel)((Border)PropertiesPanel.Children[0]).Child;
+        RenameClicked(this, null!);
+        ItemNameInput.Text = "VLC renamed";
         MenuTree.SelectedNode = FindTreeNode(MenuTree.RootNodes, group.Id);
         await SettleAsync();
-        // Keep the old editor loaded while delivering its pending edit.
-        oldSection.Children.Remove(actionName);
-        PropertiesPanel.Children.Add(actionName);
-        actionName.Text = "VLC renamed";
-        await SettleAsync();
-        if (group.Name != "Новая группа" || action.Name != "VLC renamed")
+        if (ItemNameInput.Visibility != Visibility.Collapsed || group.Name != "Новая группа" || action.Name != "VLC media player")
             throw new Exception($"Pending edit: group={group.Name}, action={action.Name}.");
-        PropertiesPanel.Children.Remove(actionName);
         CheckRows("after pending name edit");
 
         UndoClicked(this, null!);

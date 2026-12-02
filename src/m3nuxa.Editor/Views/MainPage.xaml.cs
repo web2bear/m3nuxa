@@ -60,7 +60,6 @@ public sealed partial class MainPage : Page
     {
         DevLog.Write("editor", "MainPage constructor started");
         InitializeComponent();
-        DetailsTabs.SelectedItem = DetailsSettingsItem;
         InitializeSourcePane();
         dropAccent = DropIndicator.Background;
         dropIndicatorTimer = DispatcherQueue.CreateTimer();
@@ -480,25 +479,28 @@ public sealed partial class MainPage : Page
         rendering = true;
         try
         {
+            ItemNameInput.Visibility = Visibility.Collapsed;
             selected = MenuTree.SelectedNode?.Content is NodeDisplay display ? display.Model : null;
             UpdateSelectionCommands();
-            if (selected?.Kind == MenuNodeKind.Action && stepNodeId != selected.Id) DetailsTabIndex = 0;
+            var canRename = selected?.Kind is MenuNodeKind.Action or MenuNodeKind.Group;
+            ItemNameButton.Visibility = canRename ? Visibility.Visible : Visibility.Collapsed;
+            PropertiesHint.Visibility = canRename ? Visibility.Collapsed : Visibility.Visible;
             PropertiesIcon.Content = selected is not null && selected.Kind != MenuNodeKind.Separator ? CreateItemIcon(selected, 24) : null;
             PropertiesIcon.Visibility = selected is not null && selected.Kind != MenuNodeKind.Separator ? Visibility.Visible : Visibility.Collapsed;
             ConfigurationPropertiesIcon.Visibility = MenuTree.SelectedNode is not null && MenuTree.SelectedNode == MenuTree.RootNodes.FirstOrDefault() ? Visibility.Visible : Visibility.Collapsed;
             foreach (var field in globalShortcuts.Keys.ToArray()) globalShortcuts.Remove(field);
             PropertiesPanel.Children.Clear();
-            DetailsTabs.Visibility = selected?.Kind == MenuNodeKind.Action ? Visibility.Visible : Visibility.Collapsed;
-            PropertiesHint.Text = selected is null ? L.Get("Editor_SelectAnItemOnThe_2c92bb") : selected.Kind == MenuNodeKind.Separator ? L.Get("Editor_Separator_afb9a7") : selected.Name;
+            PropertiesHint.Text = selected?.Kind == MenuNodeKind.Separator ? L.Get("Editor_Separator_afb9a7") : L.Get("Editor_SelectAnItemOnThe_2c92bb");
             PropertiesType.Text = selected is null || selected.Kind == MenuNodeKind.Separator ? "" : selected.Kind == MenuNodeKind.Group ? L.Get("Editor_MenuGroup_30ae35") : L.Get("Editor_Action_4fe9c0");
-            ToolTipService.SetToolTip(PropertiesHint, PropertiesHint.Text);
             if (selected is null && MenuTree.SelectedNode == MenuTree.RootNodes.FirstOrDefault())
             {
                 PropertiesHint.Text = config.Name;
+                ToolTipService.SetToolTip(PropertiesHint, PropertiesHint.Text);
                 PropertiesType.Text = T("Configuration", "Конфигурация");
                 RenderSettings();
                 return;
             }
+            ToolTipService.SetToolTip(PropertiesHint, PropertiesHint.Text);
             if (selected is null)
             {
                 PropertiesPanel.Children.Add(new TextBlock { Text = L.Get("Editor_AddAFolderFileOr_029745"), TextWrapping = TextWrapping.Wrap, Opacity = .65, Margin = new Thickness(0, 20, 0, 0) });
@@ -506,25 +508,18 @@ public sealed partial class MainPage : Page
             }
             if (selected.Kind == MenuNodeKind.Separator) return;
             var item = selected;
-            AddText(L.Get("Editor_Name_aee78f"), item.Name, value =>
-            {
-                item.Name = value;
-                PropertiesHint.Text = value;
-                ToolTipService.SetToolTip(PropertiesHint, value);
-                // Selection can change while a TextChanged callback is still pending.
-                if (FindTreeNode(MenuTree.RootNodes, item.Id) is { } itemNode)
-                    itemNode.Content = new NodeDisplay(item);
-            });
-            PropertiesPanel.Children.Add(CreateShortcutEditor("ItemHotkey", L.Get("Editor_ItemHotkey_77566f"),
-                item.Kind == MenuNodeKind.Group ? L.Get("Editor_OpensThisGroupFromAny_904c25") : L.Get("Editor_RunsThisActionFromAny_30cdee"),
-                () => item.Hotkey, value => item.Hotkey = value, item.Id));
-            WrapPropertiesSection(0, L.Get("Workflow_ItemSettings"));
+            UpdateItemNameLabel(item.Name);
+            var shortcut = CreateShortcutEditor("ItemHotkey", L.Get("Editor_ItemHotkey_77566f"), "",
+                () => item.Hotkey, value => item.Hotkey = value, item.Id, compact: true);
+            shortcut.MaxWidth = 400;
+            shortcut.HorizontalAlignment = HorizontalAlignment.Left;
+            PropertiesPanel.Children.Add(shortcut);
             if (item.Kind != MenuNodeKind.Action) return;
             if (stepNodeId != item.Id) { stepNodeId = item.Id; selectedStepIndex = 0; }
             selectedStepIndex = item.Steps.Count == 0 ? 0 : Math.Clamp(selectedStepIndex, 0, item.Steps.Count - 1);
             var stepsStart = PropertiesPanel.Children.Count;
             AddStepControls(item);
-            WrapPropertiesSection(stepsStart, null);
+            WrapPropertiesSection(stepsStart, null, topMargin: 16);
             if (item.Steps.Count == 0) return;
             var action = item.Steps[selectedStepIndex];
             var settingsStart = PropertiesPanel.Children.Count;
@@ -536,13 +531,13 @@ public sealed partial class MainPage : Page
                 {
                     var entry = (ListViewItem)stepList.Items[index];
                     var name = StepDisplayName(item, index);
-                    if (entry.Content is StackPanel row && row.Children.LastOrDefault() is TextBlock label) label.Text = name;
+                    if (entry.Content is Grid row && row.Children.OfType<TextBlock>().FirstOrDefault() is { } label) label.Text = name;
                     Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(entry, name);
                     ToolTipService.SetToolTip(entry, name);
                 }
             }, placeholder: StepDisplayName(item, selectedStepIndex));
             if (action.Kind is ActionKind.OpenItem or ActionKind.OpenFolder or ActionKind.RunProgram or ActionKind.RunScript or ActionKind.CopySelection or ActionKind.MoveSelection)
-                AddText(action.Kind is ActionKind.CopySelection or ActionKind.MoveSelection ? L.Get("Editor_DestinationFolder_40a307") : L.Get("Editor_Path_1b46c6"), action.Path, value => action.Path = value, variables: true, browse: action.Kind is ActionKind.OpenFolder or ActionKind.CopySelection or ActionKind.MoveSelection ? "folder" : "file");
+                AddText(action.Kind is ActionKind.CopySelection or ActionKind.MoveSelection ? L.Get("Editor_DestinationFolder_40a307") : L.Get("Editor_Path_1b46c6"), action.Path, value => action.Path = value, variables: true, browse: action.Kind is ActionKind.OpenFolder or ActionKind.CopySelection or ActionKind.MoveSelection ? "folder" : "file", iconTarget: item);
             if (action.Kind is ActionKind.RunProgram or ActionKind.RunScript)
             {
                 AddText(L.Get("Editor_Arguments_3c3a07"), action.Arguments, value => action.Arguments = value, variables: true);
@@ -579,28 +574,13 @@ public sealed partial class MainPage : Page
             var stepName = ActionChoices().FirstOrDefault(choice => choice.Kind == action.Kind)?.Label ?? action.Kind.ToString();
             WrapPropertiesSection(settingsStart, L.Format("Workflow_StepSettings", selectedStepIndex + 1, stepName));
         }
-        finally { rendering = false; UpdateDetailsTab(); }
-    }
-
-    private int DetailsTabIndex
-    {
-        get => ReferenceEquals(DetailsTabs.SelectedItem, DetailsStepsItem) ? 1 : 0;
-        set => DetailsTabs.SelectedItem = value == 1 ? DetailsStepsItem : DetailsSettingsItem;
-    }
-
-    private void DetailsTabsSelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args) => UpdateDetailsTab();
-
-    private void UpdateDetailsTab()
-    {
-        if (PropertiesPanel is null || DetailsTabs is null || selected?.Kind != MenuNodeKind.Action) return;
-        for (var i = 0; i < PropertiesPanel.Children.Count; i++)
-            PropertiesPanel.Children[i].Visibility = (i == 0) == (DetailsTabIndex == 0) ? Visibility.Visible : Visibility.Collapsed;
+        finally { rendering = false; }
     }
 
     private IEnumerable<UIElement> CurrentPropertyElements() => PropertiesPanel.Children.SelectMany(child =>
         child is Border { Child: StackPanel section } ? section.Children.Cast<UIElement>() : Enumerable.Repeat(child, 1));
 
-    private void WrapPropertiesSection(int start, string? title)
+    private void WrapPropertiesSection(int start, string? title, double topMargin = 0)
     {
         var section = new StackPanel { Spacing = 6 };
         if (title is not null) section.Children.Add(new TextBlock { Text = title, FontSize = 16,
@@ -611,7 +591,12 @@ public sealed partial class MainPage : Page
             PropertiesPanel.Children.RemoveAt(start);
             section.Children.Add(child);
         }
-        PropertiesPanel.Children.Add(new Border { Style = (Style)Resources["WorkflowSectionStyle"], Child = section });
+        PropertiesPanel.Children.Add(new Border
+        {
+            Style = (Style)Resources["WorkflowSectionStyle"],
+            Margin = new Thickness(0, topMargin, 0, 0),
+            Child = section
+        });
     }
 
     private void AddStepControls(MenuNode item)
@@ -626,12 +611,19 @@ public sealed partial class MainPage : Page
         foreach (var step in items)
         {
             var name = StepDisplayName(item, list.Items.Count);
-            var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-            var handle = new FontIcon { Glyph = "\uE76F", FontSize = 14, Opacity = .65 };
+            var row = new Grid { ColumnSpacing = 8, MinHeight = 40 };
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            var handle = new FontIcon { Glyph = "\uE76F", FontSize = 14, Opacity = .65, VerticalAlignment = VerticalAlignment.Center };
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetAccessibilityView(handle, Microsoft.UI.Xaml.Automation.Peers.AccessibilityView.Raw);
             row.Children.Add(handle);
-            row.Children.Add(new SymbolIcon(Symbol.Play));
+            var play = new SymbolIcon(Symbol.Play) { VerticalAlignment = VerticalAlignment.Center };
+            Grid.SetColumn(play, 1);
+            row.Children.Add(play);
             var stepLabel = new TextBlock { Text = name, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+            Grid.SetColumn(stepLabel, 2);
             row.Children.Add(stepLabel);
             var entry = new ListViewItem { Style = (Style)Resources["WorkflowStepStyle"], Tag = step, Content = row, HorizontalContentAlignment = HorizontalAlignment.Stretch };
             Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(entry, name);
@@ -666,9 +658,19 @@ public sealed partial class MainPage : Page
             item.Steps.Clear(); item.Steps.AddRange(reordered);
             selectedStepIndex = Math.Max(0, list.SelectedIndex); MarkDirty(); RenderProperties();
         };
-        var commands = new CommandBar { HorizontalAlignment = HorizontalAlignment.Left, DefaultLabelPosition = CommandBarDefaultLabelPosition.Collapsed, IsDynamicOverflowEnabled = false, OverflowButtonVisibility = CommandBarOverflowButtonVisibility.Collapsed, IsOpen = false };
+        var heading = new Grid { ColumnSpacing = 12 };
+        heading.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        heading.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        heading.Children.Add(new TextBlock
+        {
+            Text = L.Get("Workflow_Steps"),
+            FontSize = 16,
+            FontWeight = Microsoft.UI.Text.FontWeights.SemiBold,
+            VerticalAlignment = VerticalAlignment.Center
+        });
         var add = new Button { Content = L.Get("Workflow_AddStep") };
-        ToolTipService.SetToolTip(add, L.Get("Workflow_AddStep"));
+        Grid.SetColumn(add, 1);
+        heading.Children.Add(add);
         var flyout = new MenuFlyout { Placement = Microsoft.UI.Xaml.Controls.Primitives.FlyoutPlacementMode.Bottom };
         foreach (var choice in choices)
         {
@@ -682,9 +684,42 @@ public sealed partial class MainPage : Page
             flyout.Items.Add(option);
         }
         add.Flyout = flyout;
+        if (list.SelectedItem is ListViewItem { Content: Grid selectedRow })
+        {
+            var rowCommands = CreateStepRowCommands(item);
+            Grid.SetColumn(rowCommands, 3);
+            selectedRow.Children.Add(rowCommands);
+        }
+        var listHost = new Grid();
+        listHost.Children.Add(list);
+        var overlay = new Canvas { IsHitTestVisible = false };
+        stepDropIndicator = new Border { Height = 3, CornerRadius = new CornerRadius(2), Background = dropAccent, Visibility = Visibility.Collapsed };
+        overlay.Children.Add(stepDropIndicator);
+        listHost.Children.Add(overlay);
+        PropertiesPanel.Children.Add(heading);
+        PropertiesPanel.Children.Add(listHost);
+    }
+
+    private CommandBar CreateStepRowCommands(MenuNode item)
+    {
+        var commands = new CommandBar
+        {
+            Background = new SolidColorBrush(Microsoft.UI.Colors.Transparent),
+            DefaultLabelPosition = CommandBarDefaultLabelPosition.Collapsed,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(commands, L.Get("Workflow_StepCommands"));
         void Command(string label, IconElement icon, bool enabled, Action action)
         {
-            var button = new AppBarButton { Label = L.Get(label), Icon = icon, IsEnabled = enabled };
+            var button = new AppBarButton
+            {
+                Label = L.Get(label),
+                Icon = icon,
+                IsEnabled = enabled,
+                Width = 40,
+                MinWidth = 40,
+                LabelPosition = CommandBarLabelPosition.Collapsed
+            };
             ToolTipService.SetToolTip(button, button.Label);
             button.Click += (_, _) => { Remember(); action(); MarkDirty(); RenderProperties(); };
             commands.PrimaryCommands.Add(button);
@@ -695,31 +730,19 @@ public sealed partial class MainPage : Page
             copy.Name = UniqueStepName(item, StepDisplayName(item, selectedStepIndex));
             item.Steps.Insert(++selectedStepIndex, copy);
         });
-        Command("Workflow_Delete", new SymbolIcon(Symbol.Delete), item.Steps.Count > 1, () =>
-        { item.Steps.RemoveAt(selectedStepIndex); selectedStepIndex = Math.Min(selectedStepIndex, item.Steps.Count - 1); });
         void Move(int delta)
         {
             var destination = selectedStepIndex + delta;
             (item.Steps[selectedStepIndex], item.Steps[destination]) = (item.Steps[destination], item.Steps[selectedStepIndex]);
             selectedStepIndex = destination;
         }
+        commands.PrimaryCommands.Add(new AppBarSeparator());
         Command("Workflow_MoveUp", new FontIcon { Glyph = "\uE70E" }, item.Steps.Count > 0 && selectedStepIndex > 0, () => Move(-1));
         Command("Workflow_MoveDown", new FontIcon { Glyph = "\uE70D" }, selectedStepIndex < item.Steps.Count - 1, () => Move(1));
-        var heading = new Grid { ColumnSpacing = 8 };
-        heading.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        heading.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var headingText = new TextBlock { Text = L.Get("Workflow_Sequence"), FontSize = 16,
-            FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
-        heading.Children.Add(headingText); Grid.SetColumn(add, 1); heading.Children.Add(add);
-        var listHost = new Grid();
-        listHost.Children.Add(list);
-        var overlay = new Canvas { IsHitTestVisible = false };
-        stepDropIndicator = new Border { Height = 3, CornerRadius = new CornerRadius(2), Background = dropAccent, Visibility = Visibility.Collapsed };
-        overlay.Children.Add(stepDropIndicator);
-        listHost.Children.Add(overlay);
-        PropertiesPanel.Children.Add(heading);
-        PropertiesPanel.Children.Add(listHost);
-        PropertiesPanel.Children.Add(commands);
+        commands.PrimaryCommands.Add(new AppBarSeparator());
+        Command("Workflow_Delete", new SymbolIcon(Symbol.Delete), item.Steps.Count > 1, () =>
+        { item.Steps.RemoveAt(selectedStepIndex); selectedStepIndex = Math.Min(selectedStepIndex, item.Steps.Count - 1); });
+        return commands;
     }
 
     private string StepDisplayName(MenuNode item, int index)
@@ -800,7 +823,7 @@ public sealed partial class MainPage : Page
     }
 
     private ShortcutEditor CreateShortcutEditor(string id, string label, string help, Func<string> getter, Action<string> setter,
-        string? itemId, bool main = false, bool sent = false, bool panel = false)
+        string? itemId, bool main = false, bool sent = false, bool panel = false, bool compact = false)
     {
         ShortcutEditor field = null!;
         field = new ShortcutEditor(id, label, help, getter, value =>
@@ -811,7 +834,7 @@ public sealed partial class MainPage : Page
         {
             if (activeShortcut is not null && activeShortcut != field) await activeShortcut.StopAsync();
             activeShortcut = field;
-        });
+        }, compact);
         if (!sent)
         {
             globalShortcuts[field] = getter;
@@ -850,7 +873,7 @@ public sealed partial class MainPage : Page
             field.SetError(unavailableHotkeys.Contains(CanonicalHotkey(getter())) ? L.Get("Editor_TheShortcutIsUnavailableAnother_920562") : null);
     }
 
-    private void AddText(string label, string value, Action<string> setter, bool variables = false, bool multiline = false, string placeholder = "", string? browse = null, bool required = false)
+    private void AddText(string label, string value, Action<string> setter, bool variables = false, bool multiline = false, string placeholder = "", string? browse = null, bool required = false, MenuNode? iconTarget = null)
     {
         var text = new TextBox { Header = label, Text = value, PlaceholderText = placeholder, HorizontalAlignment = HorizontalAlignment.Stretch,
             AcceptsReturn = multiline, TextWrapping = multiline ? TextWrapping.Wrap : TextWrapping.NoWrap, MinHeight = multiline ? 160 : 0 };
@@ -909,7 +932,94 @@ public sealed partial class MainPage : Page
             text.SelectionStart = position + variable.Length;
             text.Focus(FocusState.Programmatic);
         };
-        Grid.SetColumn(picker, browse is null ? 1 : 2); row.Children.Add(picker); PropertiesPanel.Children.Add(row); if (required) PropertiesPanel.Children.Add(error);
+        Grid.SetColumn(picker, browse is null ? 1 : 2);
+        row.Children.Add(picker);
+        if (iconTarget is not null)
+        {
+            var iconButton = CreateStepIconButton(iconTarget, text, row);
+            Grid.SetColumn(iconButton, row.ColumnDefinitions.Count);
+            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            row.Children.Add(iconButton);
+        }
+        PropertiesPanel.Children.Add(row);
+        if (required) PropertiesPanel.Children.Add(error);
+    }
+
+    private Button CreateStepIconButton(MenuNode item, TextBox pathField, Grid pathRow)
+    {
+        var label = L.Get("Editor_FindStepIcon");
+        var button = new Button
+        {
+            Content = new SymbolIcon(Symbol.Pictures),
+            VerticalAlignment = VerticalAlignment.Bottom,
+            MinWidth = 32,
+            IsEnabled = !string.IsNullOrWhiteSpace(pathField.Text)
+        };
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(button, "FindStepIcon");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, label);
+        ToolTipService.SetToolTip(button, label);
+
+        CancellationTokenSource? activeLookup = null;
+        bool IsCurrent() => ReferenceEquals(selected, item) && CurrentPropertyElements().Contains(pathRow);
+        pathField.TextChanged += (_, _) =>
+        {
+            activeLookup?.Cancel();
+            button.IsEnabled = activeLookup is null && !string.IsNullOrWhiteSpace(pathField.Text);
+        };
+        button.Unloaded += (_, _) => activeLookup?.Cancel();
+        button.Click += async (_, _) =>
+        {
+            if (activeLookup is not null || string.IsNullOrWhiteSpace(pathField.Text)) return;
+            using var lookup = new CancellationTokenSource();
+            activeLookup = lookup;
+            button.IsEnabled = false;
+            ToolTipService.SetToolTip(button, L.Get("Editor_FindingStepIcon"));
+            try
+            {
+                var png = await StepIconFinder.FindAsync(pathField.Text, lookup.Token);
+                if (lookup.IsCancellationRequested || !IsCurrent()) return;
+                if (png is null)
+                {
+                    ShowNotice(L.Get("Editor_StepIconNotFound"), InfoBarSeverity.Warning);
+                    return;
+                }
+
+                AssignFoundItemIcon(item, png, MenuTree.SelectedNode?.Content as NodeDisplay);
+            }
+            catch (OperationCanceledException) when (lookup.IsCancellationRequested) { }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+            {
+                if (lookup.IsCancellationRequested || !IsCurrent()) return;
+                DevLog.Write("icons", "Could not assign an icon from the step path", ex);
+                ShowNotice(L.Get("Editor_StepIconFailed"), InfoBarSeverity.Warning);
+            }
+            finally
+            {
+                activeLookup = null;
+                button.IsEnabled = !string.IsNullOrWhiteSpace(pathField.Text);
+                ToolTipService.SetToolTip(button, label);
+            }
+        };
+        return button;
+    }
+
+    private void AssignFoundItemIcon(MenuNode item, byte[] png, NodeDisplay? display, bool partOfDrop = false)
+    {
+        var baseDirectory = client.TrayDirectory ?? AppContext.BaseDirectory;
+        var resources = Path.Combine(baseDirectory, "resources");
+        Directory.CreateDirectory(resources);
+        var path = Path.Combine(resources, Guid.NewGuid().ToString("N") + ".png");
+        File.WriteAllBytes(path, png);
+        if (partOfDrop) draftState.CommitPending();
+        else Remember();
+        item.IconPath = Path.TrimEndingDirectorySeparator(baseDirectory).Equals(
+            Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory), StringComparison.OrdinalIgnoreCase)
+            ? Path.GetRelativePath(AppContext.BaseDirectory, path)
+            : path;
+        item.IconColor = "";
+        MarkDirty();
+        if (ReferenceEquals(selected, item)) PropertiesIcon.Content = CreateItemIcon(item, 24);
+        if (display is not null && ReferenceEquals(display.Model, item)) display.RefreshIcon();
     }
 
     private (ContentDialog dialog, ListView list) CreateVariableDialog()
@@ -1015,12 +1125,49 @@ public sealed partial class MainPage : Page
     private void RenameClicked(object sender, RoutedEventArgs args)
     {
         if (selected is null || selected.Kind == MenuNodeKind.Separator) return;
-        if (selected.Kind == MenuNodeKind.Action) DetailsTabIndex = 0;
-        if (CurrentPropertyElements().OfType<TextBox>().FirstOrDefault() is TextBox name)
+        if (ItemNameInput.Visibility != Visibility.Visible)
         {
-            name.Focus(FocusState.Programmatic);
-            name.SelectAll();
+            ItemNameInput.Text = selected.Name;
+            ItemNameInput.Visibility = Visibility.Visible;
         }
+        ItemNameInput.Focus(FocusState.Programmatic);
+        ItemNameButton.Visibility = Visibility.Collapsed;
+        ItemNameInput.SelectAll();
+    }
+
+    private void UpdateItemNameLabel(string name)
+    {
+        ItemNameLabel.Text = string.IsNullOrWhiteSpace(name) ? L.Get("Editor_Unnamed_3f239e") : name;
+        var renameLabel = $"{L.Get("Editor_Rename_715e8f")} — {ItemNameLabel.Text}";
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(ItemNameButton, renameLabel);
+        ToolTipService.SetToolTip(ItemNameButton, renameLabel);
+    }
+
+    private void ItemNameKeyDown(object sender, KeyRoutedEventArgs args)
+    {
+        if (ItemNameInput.Visibility != Visibility.Visible) return;
+        if (args.Key is not (Windows.System.VirtualKey.Enter or Windows.System.VirtualKey.Escape)) return;
+        args.Handled = true;
+        var name = ItemNameInput.Text;
+        if (args.Key == Windows.System.VirtualKey.Enter && selected is { } item &&
+            !string.IsNullOrWhiteSpace(name) && name != item.Name)
+        {
+            Remember();
+            item.Name = name;
+            UpdateItemNameLabel(name);
+            if (MenuTree.SelectedNode?.Content is NodeDisplay display) display.Update();
+            MarkDirty();
+        }
+        ItemNameButton.Visibility = Visibility.Visible;
+        ItemNameInput.Visibility = Visibility.Collapsed;
+        ItemNameButton.Focus(FocusState.Programmatic);
+    }
+
+    private void ItemNameLostFocus(object sender, RoutedEventArgs args)
+    {
+        if (rendering || ItemNameInput.Visibility != Visibility.Visible) return;
+        ItemNameInput.Visibility = Visibility.Collapsed;
+        ItemNameButton.Visibility = Visibility.Visible;
     }
 
     private void CopyClicked(object sender, RoutedEventArgs args)
@@ -1119,7 +1266,6 @@ public sealed partial class MainPage : Page
     private void AddActionClicked(object sender, RoutedEventArgs args)
     {
         Add(new MenuNode { Name = L.Get("Editor_NewAction_991100"), Kind = MenuNodeKind.Action });
-        DetailsTabIndex = 1;
     }
 
     private async void AddFolderClicked(object sender, RoutedEventArgs args)
@@ -1218,14 +1364,30 @@ public sealed partial class MainPage : Page
         }
     }
 
-    private void ImportPaths(IEnumerable<string> paths, List<MenuNode> destination, int index = -1)
+    private void ImportPaths(IEnumerable<string> paths, List<MenuNode> destination, int index = -1, bool fromDrop = false)
     {
         var imported = new List<MenuNode>(); var errors = new List<string>();
-        foreach (var path in paths) { try { imported.Add(Import(path)); } catch (Exception ex) { errors.Add($"{path}: {ex.Message}"); } }
+        var links = new List<(MenuNode Item, string Url)>();
+        foreach (var path in paths)
+        {
+            try
+            {
+                if (fromDrop && Path.GetExtension(path).Equals(".url", StringComparison.OrdinalIgnoreCase) && File.Exists(path) &&
+                    TryDroppedUrl(File.ReadLines(path).FirstOrDefault(line => line.StartsWith("URL=", StringComparison.OrdinalIgnoreCase))?[4..]) is { } url)
+                {
+                    var item = CreateDroppedLink(url);
+                    imported.Add(item);
+                    links.Add((item, url.OriginalString));
+                }
+                else imported.Add(Import(path));
+            }
+            catch (Exception ex) { errors.Add($"{path}: {ex.Message}"); }
+        }
         if (imported.Count > 0)
         {
             if (index < 0 || index > destination.Count) index = destination.Count;
             draftState.Insert(destination, index, imported); MarkDirty(); RefreshTree(imported[^1].Id);
+            if (links.Count > 0) _ = FetchDroppedFaviconsAsync(config, links);
         }
         if (errors.Count > 0) ShowNotice(string.Join("\n", errors), InfoBarSeverity.Warning);
     }
@@ -1234,9 +1396,72 @@ public sealed partial class MainPage : Page
         ClearExternalDropIndicator();
         var (destination, index) = NativeDropDestination(x, y);
         if (index < 0) index = destination.Count;
-        if (!isUrl) { AddDroppedText(text, destination, index); return; }
-        var node = new MenuNode { Name = text, Kind = MenuNodeKind.Action, Action = new MenuAction { Kind = ActionKind.OpenItem, Path = text } };
-        draftState.Insert(destination, index, [node]); MarkDirty(); RefreshTree(node.Id);
+        if (TryDroppedUrl(text) is { } url) AddDroppedLink(url, destination, index);
+        else if (!isUrl) AddDroppedText(text, destination, index);
+    }
+
+    private static Uri? TryDroppedUrl(string? text)
+    {
+        var candidate = text?.Trim().Trim('"');
+        return !string.IsNullOrEmpty(candidate) && !candidate.Any(char.IsWhiteSpace) &&
+            Uri.TryCreate(candidate, UriKind.Absolute, out var url) && url.Scheme is "http" or "https" && url.Host.Length > 0
+            ? url : null;
+    }
+
+    private static MenuNode CreateDroppedLink(Uri url) => new()
+    {
+        Name = url.Host,
+        Kind = MenuNodeKind.Action,
+        Action = new MenuAction { Kind = ActionKind.OpenItem, Path = url.OriginalString }
+    };
+
+    private void AddDroppedLink(Uri url, List<MenuNode> destination, int index)
+    {
+        var item = CreateDroppedLink(url);
+        draftState.Insert(destination, index, [item]);
+        MarkDirty();
+        RefreshTree(item.Id);
+        _ = FetchDroppedFaviconsAsync(config, [(item, url.OriginalString)]);
+    }
+
+    private async Task FetchDroppedFaviconsAsync(AppConfig targetConfig, IReadOnlyList<(MenuNode Item, string Url)> links)
+    {
+        var afterDrop = Snapshot();
+        var dropUndoCount = draftState.UndoCount;
+        foreach (var (item, url) in links)
+        {
+            NodeDisplay? CurrentDisplay()
+            {
+                if (configurationActionInProgress || !ReferenceEquals(config, targetConfig) ||
+                    item.IconPath.Length > 0 || item.Action is not { Kind: ActionKind.OpenItem } action || action.Path != url)
+                    return null;
+                var display = FindTreeNode(MenuTree.RootNodes, item.Id)?.Content as NodeDisplay;
+                return ReferenceEquals(display?.Model, item) ? display : null;
+            }
+
+            if (CurrentDisplay() is null) continue;
+            try
+            {
+                // Look up the site's icon without opening the dropped address itself.
+                var site = new Uri(new Uri(url), "/");
+                var png = await StepIconFinder.FindAsync(site.AbsoluteUri, CancellationToken.None);
+                if (png is null) continue;
+                // Let an active text or drag gesture finish before touching its Undo state.
+                while (CurrentDisplay() is not null && (InternalDragActive() ||
+                    (XamlRoot is not null && FocusManager.GetFocusedElement(XamlRoot) is TextBox)))
+                    await Task.Delay(150);
+                if (CurrentDisplay() is { } display)
+                {
+                    var partOfDrop = Snapshot() == afterDrop && draftState.UndoCount == dropUndoCount;
+                    AssignFoundItemIcon(item, png, display, partOfDrop);
+                    if (partOfDrop) afterDrop = Snapshot();
+                }
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+            {
+                DevLog.Write("icons", "Could not assign a favicon for a dropped link", ex);
+            }
+        }
     }
 
     internal void AddDroppedPaths(IReadOnlyList<string> paths, double x, double y)
@@ -1249,7 +1474,7 @@ public sealed partial class MainPage : Page
         DevLog.Write("editor", $"Explorer native drop: {paths.Count} item(s) at {x},{y}");
         ClearExternalDropIndicator();
         var (destination, index) = NativeDropDestination(x, y);
-        ImportPaths(paths, destination, index);
+        ImportPaths(paths, destination, index, fromDrop: true);
     }
 
     private static DropBounds BoundsInWindow(FrameworkElement element)
@@ -1742,7 +1967,7 @@ public sealed partial class MainPage : Page
             DevLog.Write("editor", $"External DragOver: storageItems={args.DataView.Contains(StandardDataFormats.StorageItems)}");
             dragOverLogged = true;
         }
-        if (dragSnapshot is not null || (!args.DataView.Contains(StandardDataFormats.StorageItems) && !args.DataView.Contains(StandardDataFormats.Text))) return;
+        if (dragSnapshot is not null || !ContainsDropContent(args)) return;
         var point = args.GetPosition(null);
         if (!UpdateExternalDropIndicator(point.X, point.Y)) { args.AcceptedOperation = DataPackageOperation.None; args.Handled = true; return; }
         args.AcceptedOperation = DataPackageOperation.Copy;
@@ -1764,23 +1989,36 @@ public sealed partial class MainPage : Page
         }
         if (ReferenceEquals(sender, SourcePanel)) return;
         DevLog.Write("editor", $"External Drop: storageItems={args.DataView.Contains(StandardDataFormats.StorageItems)}");
-        if (dragSnapshot is not null || (!args.DataView.Contains(StandardDataFormats.StorageItems) && !args.DataView.Contains(StandardDataFormats.Text))) return;
+        if (dragSnapshot is not null || !ContainsDropContent(args)) return;
         var deferral = args.GetDeferral(); args.Handled = true;
         try
         {
+            var targetConfig = config;
             var (destination, index) = DropDestination(args);
+            if (args.DataView.Contains(StandardDataFormats.WebLink))
+            {
+                var link = await args.DataView.GetWebLinkAsync();
+                if (!ReferenceEquals(config, targetConfig) || configurationActionInProgress) return;
+                if (TryDroppedUrl(link?.OriginalString) is { } url)
+                {
+                    AddDroppedLink(url, destination, index);
+                    return;
+                }
+            }
             if (args.DataView.Contains(StandardDataFormats.StorageItems))
             {
                 var files = await args.DataView.GetStorageItemsAsync();
-                ImportPaths(files.Select(file => file.Path), destination, index);
+                if (!ReferenceEquals(config, targetConfig) || configurationActionInProgress) return;
+                ImportPaths(files.Select(file => file.Path), destination, index, fromDrop: true);
             }
-            else
+            else if (args.DataView.Contains(StandardDataFormats.Text))
             {
                 var text = await args.DataView.GetTextAsync();
-                if (string.IsNullOrWhiteSpace(text)) return;
+                if (!ReferenceEquals(config, targetConfig) || configurationActionInProgress || string.IsNullOrWhiteSpace(text)) return;
                 var candidate = text.Trim().Trim('"');
-                if (File.Exists(candidate) || Directory.Exists(candidate)) ImportPaths([candidate], destination, index);
-                else if (Path.IsPathFullyQualified(candidate) || (Uri.TryCreate(candidate, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https"))
+                if (TryDroppedUrl(candidate) is { } url) AddDroppedLink(url, destination, index);
+                else if (File.Exists(candidate) || Directory.Exists(candidate)) ImportPaths([candidate], destination, index, fromDrop: true);
+                else if (Path.IsPathFullyQualified(candidate))
                     ShowNotice(L.Get("Editor_ALinkOrUnavailablePath_7308a5"), InfoBarSeverity.Warning);
                 else AddDroppedText(text, destination, index);
             }
@@ -1788,6 +2026,9 @@ public sealed partial class MainPage : Page
         catch (Exception ex) { DevLog.Write("editor", "Explorer drop failed", ex); ShowNotice(ex.Message, InfoBarSeverity.Error); }
         finally { deferral.Complete(); }
     }
+    private static bool ContainsDropContent(DragEventArgs args) =>
+        args.DataView.Contains(StandardDataFormats.StorageItems) || args.DataView.Contains(StandardDataFormats.Text) ||
+        args.DataView.Contains(StandardDataFormats.WebLink);
     private void AddDroppedText(string text, List<MenuNode> destination, int index)
     {
         var title = text.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries).FirstOrDefault()?.Trim() ?? L.Get("Editor_Snippet_720dc5");
@@ -1854,6 +2095,7 @@ public sealed partial class MainPage : Page
             label.Text = Model.Kind == MenuNodeKind.Separator ? "──────────" : string.IsNullOrWhiteSpace(Model.Name) ? L.Get("Editor_Unnamed_3f239e") : Model.Name;
             ToolTipService.SetToolTip(label, label.Text);
         }
+        public void RefreshIcon() => Children[0] = CreateItemIcon(Model, 20);
         public override string ToString() => Model.Kind == MenuNodeKind.Separator ? "──────────" :
             (Model.Kind == MenuNodeKind.Group ? "📁 " : Model.Action?.Kind == ActionKind.InsertText ? "📋 " : "📄 ") +
             (string.IsNullOrWhiteSpace(Model.Name) ? L.Get("Editor_Unnamed_3f239e") : Model.Name);

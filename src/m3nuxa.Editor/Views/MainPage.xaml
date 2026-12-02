@@ -158,21 +158,24 @@
                     <SymbolIcon x:Name="ConfigurationPropertiesIcon" Symbol="Setting" Width="24" Height="24" Margin="8,4" VerticalAlignment="Center" Visibility="Collapsed" />
                     <StackPanel Grid.Column="1" VerticalAlignment="Stretch" Spacing="0">
                         <TextBlock x:Name="PropertiesHint" Text="{x:Bind Localize('Editor_SelectAnItemOnThe_2c92bb')}" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                        <Button x:Name="ItemNameButton" AutomationProperties.AutomationId="ItemNameButton"
+                                Click="RenameClicked" Visibility="Collapsed" HorizontalContentAlignment="Stretch"
+                                Background="Transparent" BorderBrush="Transparent" Padding="0,2,4,2">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                <TextBlock x:Name="ItemNameLabel" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                <FontIcon Grid.Column="1" Glyph="&#xE70F;" FontSize="12" VerticalAlignment="Center"
+                                          Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                          AutomationProperties.AccessibilityView="Raw" />
+                            </Grid>
+                        </Button>
+                        <TextBox x:Name="ItemNameInput" AutomationProperties.AutomationId="ItemNameInput"
+                                 AutomationProperties.Name="{x:Bind Localize('Editor_Name_aee78f'), Mode=OneTime}"
+                                 KeyDown="ItemNameKeyDown" LostFocus="ItemNameLostFocus" Visibility="Collapsed" />
                         <TextBlock x:Name="PropertiesType" FontSize="12" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextTrimming="CharacterEllipsis" />
                     </StackPanel>
                 </Grid>
                 <ScrollViewer Grid.Row="1" HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch">
-                    <StackPanel>
-                        <NavigationView x:Name="DetailsTabs" Margin="10,0,10,4" PaneDisplayMode="Top"
-                                        IsBackButtonVisible="Collapsed" IsSettingsVisible="False" IsPaneToggleButtonVisible="False"
-                                        SelectionFollowsFocus="Enabled" SelectionChanged="DetailsTabsSelectionChanged" Visibility="Collapsed">
-                            <NavigationView.MenuItems>
-                                <NavigationViewItem x:Name="DetailsSettingsItem" Content="{x:Bind Localize('Workflow_ItemSettings')}" Icon="Setting" />
-                                <NavigationViewItem x:Name="DetailsStepsItem" Content="{x:Bind Localize('Workflow_Steps')}" Icon="List" />
-                            </NavigationView.MenuItems>
-                        </NavigationView>
-                        <StackPanel x:Name="PropertiesPanel" Padding="10,2,10,10" Spacing="8" HorizontalAlignment="Stretch" />
-                    </StackPanel>
+                    <StackPanel x:Name="PropertiesPanel" Padding="10,2,10,10" Spacing="8" HorizontalAlignment="Stretch" />
                 </ScrollViewer>
             </Grid>
             <Grid x:Name="SourcePage" Visibility="Collapsed" ColumnDefinitions="320,*">
